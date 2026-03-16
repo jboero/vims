@@ -1,0 +1,82 @@
+# VIMS Configuration
+# Copy to /etc/vims/vims.yaml and adjust for your environment.
+
+server:
+  # Address VMs reach VIMS on. Use link-local for production,
+  # or a routable IP for initial testing.
+  listen: "169.254.169.254:80"
+
+  # Admin API on a separate interface (optional).
+  # admin_listen: "10.0.0.5:8443"
+
+  rate_limit:
+    requests_per_second: 10
+    burst: 50
+
+vsphere:
+  # vCenter FQDN or IP (required).
+  vcenter: "vcenter.example.com"
+
+  # Read-only service account (required).
+  # Needs: VirtualMachine.Guest.ReadOperations, System.View, System.Read
+  username: "vims-service@vsphere.local"
+
+  # File containing the password (one line, no trailing newline).
+  # chmod 0600 this file.
+  password_file: "/etc/vims/vcenter-password"
+
+  # Set to true for self-signed vCenter certs during testing.
+  insecure_skip_verify: false
+
+  cache:
+    ttl: 60s               # How long cached IP→VM mappings are valid
+    refresh_interval: 30s   # Evict expired entries
+    full_sync_interval: 5m  # Full re-fetch from vCenter
+
+  # Which datacenters to scan for VMs (required, at least one).
+  scope:
+    datacenters: ["DC1"]
+    # clusters: ["prod-cluster"]  # Optional: limit to specific clusters
+
+attestation:
+  default_level: 1  # 0=ip-only, 1=bios-uuid, 2=vtpm
+
+  bios_uuid:
+    challenge_ttl: 30s
+    # Generate with: openssl rand -hex 32 > /etc/vims/hmac-key
+    hmac_key_file: "/etc/vims/hmac-key"
+
+  vtpm:
+    enabled: false
+    # trusted_ak_cas:
+    #   - "/etc/vims/tls/vtpm-ca.crt"
+    # pcr_policy:
+    #   pcr0: "sha256:abc123..."
+    #   pcr7: "sha256:def456..."
+
+identity:
+  token:
+    # Generate with: openssl ecparam -genkey -name prime256v1 -noout -out /etc/vims/jwt-key.pem
+    # signing_key_file: "/etc/vims/jwt-key.pem"
+    issuer: "vims.example.com"
+    default_ttl: 1h
+    max_ttl: 24h
+
+# Optional: Vault/OpenBao credential backend.
+# credentials:
+#   vault:
+#     address: "https://vault.example.com:8200"
+#     auth:
+#       method: "approle"
+#       role_id_file: "/etc/vims/vault-role-id"
+#       secret_id_file: "/etc/vims/vault-secret-id"
+#   pki:
+#     vault_pki_mount: "pki-intermediate"
+
+policies:
+  path: "/etc/vims/policies.yaml"
+  watch: true
+
+audit:
+  path: "/var/log/vims/audit.log"
+  format: "json"

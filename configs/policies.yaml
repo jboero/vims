@@ -1,0 +1,78 @@
+# VIMS Policy Rules — evaluated in order, first match wins.
+rules:
+  - name: "prod-web"
+    description: "Production web servers"
+    match:
+      folder: "/Production/Web/*"
+      tags:
+        env: "production"
+        role: "web"
+    attestation:
+      level: 0  # IP-only for PoC (set to 1 for BIOS UUID in prod)
+    identity:
+      token_ttl: "1h"
+    credentials:
+      vault:
+        type: "token"
+        policies: ["web-secrets-read", "shared-config-read"]
+        ttl: "1h"
+      pki:
+        role: "web-server"
+        common_name_template: "{{.Name}}.web.prod.internal"
+        san_template:
+          - "{{.Name}}.web.prod.internal"
+          - "{{.IP}}"
+        ttl: "24h"
+    metadata:
+      expose:
+        - "name"
+        - "folder"
+        - "tags"
+        - "cluster"
+        - "custom_attributes"
+
+  - name: "prod-db"
+    description: "Production database servers — highest security"
+    match:
+      folder: "/Production/Database/*"
+      tags:
+        env: "production"
+        role: "database"
+    attestation:
+      level: 1  # Require BIOS UUID challenge
+    identity:
+      token_ttl: "30m"
+    credentials:
+      vault:
+        type: "dynamic"
+        mount: "database"
+        role: "prod-readonly"
+        ttl: "1h"
+    metadata:
+      expose:
+        - "name"
+        - "folder"
+        - "tags"
+
+  - name: "dev-all"
+    description: "All development VMs — relaxed"
+    match:
+      tags:
+        env: "development"
+    attestation:
+      level: 0
+    identity:
+      token_ttl: "4h"
+    credentials:
+      vault:
+        type: "token"
+        policies: ["dev-secrets-read"]
+        ttl: "8h"
+    metadata:
+      expose: ["*"]
+
+  - name: "default-deny"
+    description: "No matching policy — deny all"
+    match:
+      any: true
+    deny: true
